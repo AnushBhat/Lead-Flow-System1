@@ -28,10 +28,13 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
 // Make agentId optional in form, but coerced to number if present
-// Make nextFollowUp optional date
+// Make nextFollowUp accept both Date and string (ISO date)
 const formSchema = insertLeadSchema.extend({
   agentId: z.coerce.number().optional().nullable(),
-  nextFollowUp: z.coerce.date().optional().nullable(),
+  nextFollowUp: z.union([
+    z.instanceof(Date),
+    z.string().datetime().or(z.string().date())
+  ]).optional().nullable(),
 });
 
 type LeadFormProps = {
@@ -59,9 +62,20 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
     },
   });
 
+  const handleSubmit = (data: z.infer<typeof formSchema>) => {
+    // Convert Date to ISO string if it's a Date object
+    const submittedData = {
+      ...data,
+      nextFollowUp: data.nextFollowUp instanceof Date 
+        ? data.nextFollowUp.toISOString() 
+        : data.nextFollowUp,
+    };
+    onSubmit(submittedData);
+  };
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             control={form.control}
@@ -70,7 +84,7 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
               <FormItem>
                 <FormLabel>Lead Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="Enter name" {...field} />
+                  <Input placeholder="Enter name" {...field} data-testid="input-lead-name" />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -84,7 +98,7 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
               <FormItem>
                 <FormLabel>Phone Number</FormLabel>
                 <FormControl>
-                  <Input placeholder="Enter phone" {...field} />
+                  <Input placeholder="Enter phone" {...field} data-testid="input-phone" />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -98,7 +112,7 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
               <FormItem>
                 <FormLabel>Project / Location</FormLabel>
                 <FormControl>
-                  <Input placeholder="e.g. Downtown Apartments" {...field} />
+                  <Input placeholder="e.g. Downtown Apartments" {...field} data-testid="input-project" />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -111,7 +125,7 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Source</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <Select onValueChange={field.onChange} defaultValue={field.value} data-testid="select-source">
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Select source" />
@@ -136,7 +150,7 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Status</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <Select onValueChange={field.onChange} defaultValue={field.value} data-testid="select-status">
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Select status" />
@@ -165,6 +179,7 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
                 <Select 
                   onValueChange={(val) => field.onChange(val ? parseInt(val) : null)} 
                   value={field.value?.toString() || ""}
+                  data-testid="select-agent"
                 >
                   <FormControl>
                     <SelectTrigger>
@@ -201,9 +216,13 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
                         "w-full pl-3 text-left font-normal",
                         !field.value && "text-muted-foreground"
                       )}
+                      data-testid="button-select-date"
                     >
                       {field.value ? (
-                        format(field.value, "PPP")
+                        format(
+                          field.value instanceof Date ? field.value : new Date(field.value),
+                          "PPP"
+                        )
                       ) : (
                         <span>Pick a date</span>
                       )}
@@ -214,7 +233,7 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
                 <PopoverContent className="w-auto p-0" align="start">
                   <Calendar
                     mode="single"
-                    selected={field.value || undefined}
+                    selected={field.value instanceof Date ? field.value : field.value ? new Date(field.value) : undefined}
                     onSelect={field.onChange}
                     disabled={(date) =>
                       date < new Date(new Date().setHours(0, 0, 0, 0))
@@ -240,6 +259,7 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
                   className="resize-none" 
                   {...field} 
                   value={field.value || ""}
+                  data-testid="textarea-notes"
                 />
               </FormControl>
               <FormMessage />
@@ -248,10 +268,10 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
         />
 
         <div className="flex justify-end gap-3 pt-4">
-          <Button type="button" variant="outline" onClick={onCancel}>
+          <Button type="button" variant="outline" onClick={onCancel} data-testid="button-cancel">
             Cancel
           </Button>
-          <Button type="submit" disabled={isPending} className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
+          <Button type="submit" disabled={isPending} className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20" data-testid="button-submit">
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {defaultValues ? "Update Lead" : "Add Lead"}
           </Button>

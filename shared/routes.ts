@@ -14,6 +14,17 @@ export const errorSchemas = {
   }),
 };
 
+// Extend insertLeadSchema to accept ISO date strings
+const createLeadSchema = insertLeadSchema.extend({
+  nextFollowUp: z.union([
+    z.instanceof(Date),
+    z.string().datetime().optional(),
+    z.string().date().optional(),
+  ]).optional().nullable(),
+});
+
+const updateLeadSchema = createLeadSchema.partial();
+
 export const api = {
   leads: {
     list: {
@@ -39,7 +50,7 @@ export const api = {
     create: {
       method: 'POST' as const,
       path: '/api/leads',
-      input: insertLeadSchema,
+      input: createLeadSchema,
       responses: {
         201: z.custom<typeof leads.$inferSelect>(),
         400: errorSchemas.validation,
@@ -48,7 +59,7 @@ export const api = {
     update: {
       method: 'PUT' as const,
       path: '/api/leads/:id',
-      input: insertLeadSchema.partial(),
+      input: updateLeadSchema,
       responses: {
         200: z.custom<typeof leads.$inferSelect>(),
         400: errorSchemas.validation,
@@ -100,3 +111,7 @@ export function buildUrl(path: string, params?: Record<string, string | number>)
   }
   return url;
 }
+
+// Export InsertLead type for frontend
+export type InsertLead = z.infer<typeof createLeadSchema>;
+export type DashboardStats = z.infer<typeof api.dashboard.stats.responses[200]>;
