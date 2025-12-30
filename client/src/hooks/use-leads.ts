@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl, type InsertLead } from "@shared/routes";
+import { api, buildUrl, type InsertLead, type DashboardStats } from "@shared/routes";
 
 export type LeadsFilters = {
   status?: string;
@@ -95,6 +95,17 @@ export function useDeleteLead() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.leads.list.path] });
       queryClient.invalidateQueries({ queryKey: [api.dashboard.stats.path] });
+    },
+  });
+}
+
+export function useDashboardStats() {
+  return useQuery({
+    queryKey: [api.dashboard.stats.path],
+    queryFn: async () => {
+      const res = await fetch(api.dashboard.stats.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch dashboard stats");
+      return api.dashboard.stats.responses[200].parse(await res.json());
     },
   });
 }
