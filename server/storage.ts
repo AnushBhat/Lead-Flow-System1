@@ -27,21 +27,25 @@ export interface IStorage {
 
 export class DatabaseStorage implements IStorage {
   async getUsers(): Promise<User[]> {
+    if (!db) throw new Error("Database not initialized");
     return await db.select().from(users);
   }
 
   async getUser(id: number): Promise<User | undefined> {
+    if (!db) throw new Error("Database not initialized");
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
+    if (!db) throw new Error("Database not initialized");
     const [result] = await db.insert(users).values(insertUser);
     const id = result.insertId;
     return (await this.getUser(id))!;
   }
 
   async getLeads(filters?: { status?: string; agentId?: number; dueToday?: boolean }): Promise<(Lead & { agent?: User | null })[]> {
+    if (!db) throw new Error("Database not initialized");
     let query = db.select({
       id: leads.id,
       name: leads.name,
@@ -87,6 +91,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getLead(id: number): Promise<(Lead & { agent?: User | null }) | undefined> {
+    if (!db) throw new Error("Database not initialized");
     const [result] = await db.select({
       id: leads.id,
       name: leads.name,
@@ -108,6 +113,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createLead(lead: InsertLead): Promise<Lead> {
+    if (!db) throw new Error("Database not initialized");
     const [result] = await db.insert(leads).values(lead);
     const id = result.insertId;
     const newLead = await this.getLead(id);
@@ -115,6 +121,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateLead(id: number, updates: UpdateLeadRequest): Promise<Lead> {
+    if (!db) throw new Error("Database not initialized");
     await db.update(leads)
       .set(updates)
       .where(eq(leads.id, id));
@@ -124,10 +131,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteLead(id: number): Promise<void> {
+    if (!db) throw new Error("Database not initialized");
     await db.delete(leads).where(eq(leads.id, id));
   }
 
   async getDashboardStats(): Promise<DashboardStats> {
+    if (!db) throw new Error("Database not initialized");
     const [total] = await db.select({ count: sql<number>`count(*)` }).from(leads);
     
     const [pending] = await db.select({ count: sql<number>`count(*)` })
@@ -155,4 +164,123 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage = new DatabaseStorage();
+export class MemStorage implements IStorage {
+  private users: Map<number, User>;
+  private leads: Map<number, Lead>;
+  private userIdCounter = 1;
+  private leadIdCounter = 1;
+
+  constructor() {
+    this.users = new Map();
+    this.leads = new Map();
+  }
+
+  async getUsers(): Promise<User[]> {
+    return Array.from(this.users.values());
+  }
+
+  async getUser(id: number): Promise<User | undefined> {
+    return this.users.get(id);
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const id = this.userIdCounter++;
+    const user: User = { ...insertUser, id, role: insertUser.role || "agent" };
+    this.users.set(id, user);
+    return user;
+  }
+
+  async getLeads(filters?: { status?: string; agentId?: number; dueToday?: boolean }): Promise<(Lead & { agent?: User | null })[]> {
+    let leads = Array.from(this.leads.values()).map(lead => ({
+      ...lead,
+      agent: lead.agentId ? this.users.get(lead.agentId) || null : null
+    }));
+
+    if (filters?.status) {
+      leads = leads.filter(l => l.status === filters.status);
+    }
+    if (filters?.agentId) {
+      leads = leads.filter(l => l.agentId === filters.agentId);
+    }
+    if (filters?.dueToday) {
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const todayEnd = new Date();
+      todayEnd.setHours(23, 59, 59, 999);
+      
+      leads = leads.filter(l => 
+        l.nextFollowUp && 
+        l.nextFollowUp >= new Date('1970-01-01') && 
+        l.nextFollowUp < todayEnd &&
+        !['Closed', 'Lost'].includes(l.status)
+      );
+    }
+    return leads;
+  }
+
+  async getLead(id: number): Promise<(Lead & { agent?: User | null }) | undefined> {
+    const lead = this.leads.get(id);
+    if (!lead) return undefined;
+    return {
+      ...lead,
+      agent: lead.agentId ? this.users.get(lead.agentId) || null : null
+    };
+  }
+
+  async createLead(insertLead: InsertLead): Promise<Lead> {
+    const id = this.leadIdCounter++;
+    const lead: Lead = { 
+      ...insertLead, 
+      id, 
+      createdAt: new Date(),
+      status: insertLead.status || "New",
+      agentId: insertLead.agentId || null,
+      nextFollowUp: insertLead.nextFollowUp ? new Date(insertLead.nextFollowUp) : null,
+      notes: insertLead.notes || null
+    };
+    this.leads.set(id, lead);
+    return lead;
+  }
+
+  async updateLead(id: number, updates: UpdateLeadRequest): Promise<Lead> {
+    const existing = this.leads.get(id);
+    if (!existing) throw new Error("Lead not found");
+    const updated = { 
+      ...existing, 
+      ...updates,
+      nextFollowUp: updates.nextFollowUp ? new Date(updates.nextFollowUp) : existing.nextFollowUp
+    };
+    this.leads.set(id, updated);
+    return updated;
+  }
+
+  async deleteLead(id: number): Promise<void> {
+    this.leads.delete(id);
+  }
+
+  async getDashboardStats(): Promise<DashboardStats> {
+    const leads = Array.from(this.leads.values());
+    const now = new Date();
+    
+    return {
+      totalLeads: leads.length,
+      pendingFollowUps: leads.filter(l => 
+        l.nextFollowUp && 
+        l.nextFollowUp <= now &&
+        !['Closed', 'Lost'].includes(l.status)
+      ).length,
+      siteVisits: leads.filter(l => l.status === 'Site Visit Done').length,
+      closedDeals: leads.filter(l => l.status === 'Closed').length
+    };
+  }
+}
+
+// Fallback logic
+let storage: IStorage;
+if (db) {
+  storage = new DatabaseStorage();
+} else {
+  storage = new MemStorage();
+}
+
+export { storage };
