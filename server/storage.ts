@@ -36,8 +36,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
-    return user;
+    const [result] = await db.insert(users).values(insertUser);
+    const id = result.insertId;
+    return (await this.getUser(id))!;
   }
 
   async getLeads(filters?: { status?: string; agentId?: number; dueToday?: boolean }): Promise<(Lead & { agent?: User | null })[]> {
@@ -70,18 +71,15 @@ export class DatabaseStorage implements IStorage {
       const todayEnd = new Date();
       todayEnd.setHours(23, 59, 59, 999);
       
-      // Follow up is today or past due, AND not closed/lost
       conditions.push(and(
-        gte(leads.nextFollowUp, new Date('1970-01-01')), // Valid date
-        lt(leads.nextFollowUp, todayEnd), // Before end of today
-        // Exclude closed/lost from "to call" usually? User said "Leads to call today".
-        // Let's assume active leads.
+        gte(leads.nextFollowUp, new Date('1970-01-01')), 
+        lt(leads.nextFollowUp, todayEnd), 
         sql`${leads.status} NOT IN ('Closed', 'Lost')`
       ));
     }
 
     if (conditions.length > 0) {
-      // @ts-ignore - drizzle type complexity
+      // @ts-ignore
       return await query.where(and(...conditions));
     }
 
@@ -110,16 +108,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createLead(lead: InsertLead): Promise<Lead> {
-    const [newLead] = await db.insert(leads).values(lead).returning();
-    return newLead;
+    const [result] = await db.insert(leads).values(lead);
+    const id = result.insertId;
+    const newLead = await this.getLead(id);
+    return newLead!;
   }
 
   async updateLead(id: number, updates: UpdateLeadRequest): Promise<Lead> {
-    const [updated] = await db.update(leads)
+    await db.update(leads)
       .set(updates)
-      .where(eq(leads.id, id))
-      .returning();
-    return updated;
+      .where(eq(leads.id, id));
+    
+    const updated = await this.getLead(id);
+    return updated!;
   }
 
   async deleteLead(id: number): Promise<void> {

@@ -1,19 +1,19 @@
-import { pgTable, text, serial, timestamp, integer, boolean } from "drizzle-orm/pg-core";
+import { mysqlTable, text, timestamp, int, boolean } from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
 
 // === TABLE DEFINITIONS ===
 
-export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
+export const users = mysqlTable("users", {
+  id: int("id").primaryKey().autoincrement(),
   name: text("name").notNull(),
-  email: text("email").notNull().unique(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
   role: text("role").notNull().default("agent"), // 'owner' or 'agent'
 });
 
-export const leads = pgTable("leads", {
-  id: serial("id").primaryKey(),
+export const leads = mysqlTable("leads", {
+  id: int("id").primaryKey().autoincrement(),
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   project: text("project").notNull(), // Project / Location
@@ -21,7 +21,7 @@ export const leads = pgTable("leads", {
   status: text("status").notNull().default("New"), // New, Contacted, Site Visit Done, Negotiation, Closed, Lost
   nextFollowUp: timestamp("next_follow_up"),
   notes: text("notes"),
-  agentId: integer("agent_id").references(() => users.id),
+  agentId: int("agent_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -62,3 +62,6 @@ export type DashboardStats = {
   siteVisits: number;
   closedDeals: number;
 };
+
+// Helper for varchar since it wasn't imported initially
+import { varchar } from "drizzle-orm/mysql-core";
