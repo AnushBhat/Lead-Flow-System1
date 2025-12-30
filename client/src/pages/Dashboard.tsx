@@ -6,12 +6,21 @@ import { LeadCard } from "@/components/LeadCard";
 import { LeadForm } from "@/components/LeadForm";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Users, PhoneCall, Home, Trophy, Plus, ArrowRight, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Users, PhoneCall, Home, Trophy, Plus, ArrowRight, Loader2, Bell } from "lucide-react";
+import { useState, useEffect } from "react";
 import { LeadResponse } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { format } from "date-fns";
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
+
+const COLORS = {
+  totalLeads: "#3b82f6",
+  pendingFollowUps: "#f97316",
+  siteVisits: "#a855f7",
+  closedDeals: "#22c55e"
+};
 
 export default function Dashboard() {
   const { data: stats, isLoading: statsLoading } = useDashboardStats();
@@ -24,6 +33,42 @@ export default function Dashboard() {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingLead, setEditingLead] = useState<LeadResponse | null>(null);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
+
+  // Request notification permission and show notification for pending follow-ups
+  useEffect(() => {
+    if ("Notification" in window) {
+      setNotificationPermission(Notification.permission);
+      
+      // Request permission if not already asked
+      if (Notification.permission === "default") {
+        Notification.requestPermission().then((permission) => {
+          setNotificationPermission(permission);
+          if (permission === "granted" && todayLeads && todayLeads.length > 0) {
+            new Notification("Leads to Follow Up!", {
+              body: `You have ${todayLeads.length} lead(s) to call today.`,
+              icon: "/favicon.png",
+              tag: "leads-notification",
+            });
+          }
+        });
+      } else if (Notification.permission === "granted" && todayLeads && todayLeads.length > 0) {
+        // Show notification if permission already granted and there are pending follow-ups
+        new Notification("Leads to Follow Up!", {
+          body: `You have ${todayLeads.length} lead(s) to call today.`,
+          icon: "/favicon.png",
+          tag: "leads-notification",
+        });
+      }
+    }
+  }, [todayLeads]);
+
+  const chartData = stats ? [
+    { name: "Total Leads", value: stats.totalLeads, color: COLORS.totalLeads },
+    { name: "Pending Follow-ups", value: stats.pendingFollowUps, color: COLORS.pendingFollowUps },
+    { name: "Site Visits Done", value: stats.siteVisits, color: COLORS.siteVisits },
+    { name: "Deals Closed", value: stats.closedDeals, color: COLORS.closedDeals }
+  ].filter(item => item.value > 0) : [];
 
   const handleCreate = async (data: any) => {
     try {
@@ -123,6 +168,40 @@ export default function Dashboard() {
         />
       </div>
 
+      {/* Chart Section */}
+      {chartData.length > 0 && (
+        <div className="mb-10">
+          <Card className="p-8">
+            <h2 className="text-lg font-bold mb-6 flex items-center gap-2">
+              <div className="h-1 w-4 bg-primary rounded-full"></div>
+              Lead Distribution
+            </h2>
+            <div className="h-80 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={chartData}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    label={({ name, value }) => `${name}: ${value}`}
+                    outerRadius={100}
+                    fill="#8884d8"
+                    dataKey="value"
+                  >
+                    {chartData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value) => value.toString()} />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        </div>
+      )}
+
       {/* Today's Calls Section */}
       <div className="space-y-6">
         <div className="flex items-center justify-between">
@@ -132,6 +211,12 @@ export default function Dashboard() {
             <span className="bg-primary/10 text-primary px-2.5 py-0.5 rounded-full text-xs font-semibold">
               {todayLeads?.length || 0}
             </span>
+            {todayLeads && todayLeads.length > 0 && (
+              <div className="ml-4 flex items-center gap-2 text-orange-600 text-sm font-medium">
+                <Bell className="h-4 w-4" />
+                Notifications enabled
+              </div>
+            )}
           </div>
           <Link href="/leads">
             <Button variant="ghost" className="text-muted-foreground hover:text-primary group">
