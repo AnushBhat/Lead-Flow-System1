@@ -14,6 +14,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { format } from "date-fns";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
+import { requestNotificationPermission, sendFollowUpReminder } from "@/lib/notifications";
+import config from "@/config";
 
 const COLORS = {
   totalLeads: "#3b82f6",
@@ -37,30 +39,18 @@ export default function Dashboard() {
 
   // Request notification permission and show notification for pending follow-ups
   useEffect(() => {
-    if ("Notification" in window) {
-      setNotificationPermission(Notification.permission);
-      
-      // Request permission if not already asked
-      if (Notification.permission === "default") {
-        Notification.requestPermission().then((permission) => {
-          setNotificationPermission(permission);
-          if (permission === "granted" && todayLeads && todayLeads.length > 0) {
-            new Notification("Leads to Follow Up!", {
-              body: `You have ${todayLeads.length} lead(s) to call today.`,
-              icon: "/favicon.png",
-              tag: "leads-notification",
-            });
-          }
-        });
-      } else if (Notification.permission === "granted" && todayLeads && todayLeads.length > 0) {
-        // Show notification if permission already granted and there are pending follow-ups
-        new Notification("Leads to Follow Up!", {
-          body: `You have ${todayLeads.length} lead(s) to call today.`,
-          icon: "/favicon.png",
-          tag: "leads-notification",
-        });
+    const initNotifications = async () => {
+      if (config.notifications.enabled) {
+        const hasPermission = await requestNotificationPermission();
+        setNotificationPermission(hasPermission ? "granted" : "default");
+        
+        if (hasPermission && todayLeads && todayLeads.length > 0) {
+          sendFollowUpReminder(todayLeads.length);
+        }
       }
-    }
+    };
+
+    initNotifications();
   }, [todayLeads]);
 
   const chartData = stats ? [
@@ -74,7 +64,7 @@ export default function Dashboard() {
     try {
       await createLead.mutateAsync(data);
       setIsCreateOpen(false);
-      toast({ title: "Success", description: "Lead created successfully" });
+      toast({ title: "Success", description: config.messages.leadCreatedSuccess });
     } catch (error) {
       toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     }
@@ -85,17 +75,17 @@ export default function Dashboard() {
     try {
       await updateLead.mutateAsync({ id: editingLead.id, ...data });
       setEditingLead(null);
-      toast({ title: "Success", description: "Lead updated successfully" });
+      toast({ title: "Success", description: config.messages.leadUpdatedSuccess });
     } catch (error) {
       toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (confirm("Are you sure you want to delete this lead?")) {
+    if (confirm(config.messages.confirmDeleteLead)) {
       try {
         await deleteLead.mutateAsync(id);
-        toast({ title: "Success", description: "Lead deleted successfully" });
+        toast({ title: "Success", description: config.messages.leadDeletedSuccess });
       } catch (error) {
         toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
       }
@@ -169,7 +159,7 @@ export default function Dashboard() {
       </div>
 
       {/* Chart Section */}
-      {chartData.length > 0 && (
+      {config.dashboard.showPieChart && chartData.length > 0 && (
         <div className="mb-10">
           <Card className="p-8">
             <h2 className="text-lg font-bold mb-6 flex items-center gap-2">
@@ -203,58 +193,60 @@ export default function Dashboard() {
       )}
 
       {/* Today's Calls Section */}
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-1 bg-primary rounded-full"></div>
-            <h2 className="text-xl font-display font-bold">Leads to Call Today</h2>
-            <span className="bg-primary/10 text-primary px-2.5 py-0.5 rounded-full text-xs font-semibold">
-              {todayLeads?.length || 0}
-            </span>
-            {todayLeads && todayLeads.length > 0 && (
-              <div className="ml-4 flex items-center gap-2 text-orange-600 text-sm font-medium">
-                <Bell className="h-4 w-4" />
-                Notifications enabled
-              </div>
-            )}
-          </div>
-          <Link href="/leads">
-            <Button variant="ghost" className="text-muted-foreground hover:text-primary group">
-              View All Leads <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-            </Button>
-          </Link>
-        </div>
-
-        {leadsLoading ? (
-          <div className="py-12 flex justify-center">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          </div>
-        ) : todayLeads && todayLeads.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {todayLeads.map((lead) => (
-              <LeadCard 
-                key={lead.id} 
-                lead={lead} 
-                onEdit={setEditingLead} 
-                onDelete={handleDelete}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="bg-muted/30 border border-dashed border-muted-foreground/20 rounded-2xl p-12 text-center">
-            <div className="bg-background w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
-              <PhoneCall className="h-8 w-8 text-muted-foreground/50" />
+      {config.dashboard.showLeadsTodaySection && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-1 bg-primary rounded-full"></div>
+              <h2 className="text-xl font-display font-bold">Leads to Call Today</h2>
+              <span className="bg-primary/10 text-primary px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                {todayLeads?.length || 0}
+              </span>
+              {config.notifications.enabled && notificationPermission === "granted" && todayLeads && todayLeads.length > 0 && (
+                <div className="ml-4 flex items-center gap-2 text-orange-600 text-sm font-medium">
+                  <Bell className="h-4 w-4" />
+                  Notifications enabled
+                </div>
+              )}
             </div>
-            <h3 className="text-lg font-medium text-foreground">No calls scheduled for today</h3>
-            <p className="text-muted-foreground max-w-sm mx-auto mt-2">
-              You're all caught up! Check the full leads list to schedule more follow-ups.
-            </p>
             <Link href="/leads">
-              <Button variant="outline" className="mt-6">View All Leads</Button>
+              <Button variant="ghost" className="text-muted-foreground hover:text-primary group">
+                View All Leads <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
+              </Button>
             </Link>
           </div>
-        )}
-      </div>
+
+          {leadsLoading ? (
+            <div className="py-12 flex justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : todayLeads && todayLeads.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {todayLeads.map((lead) => (
+                <LeadCard 
+                  key={lead.id} 
+                  lead={lead} 
+                  onEdit={setEditingLead} 
+                  onDelete={handleDelete}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="bg-muted/30 border border-dashed border-muted-foreground/20 rounded-2xl p-12 text-center">
+              <div className="bg-background w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
+                <PhoneCall className="h-8 w-8 text-muted-foreground/50" />
+              </div>
+              <h3 className="text-lg font-medium text-foreground">No calls scheduled for today</h3>
+              <p className="text-muted-foreground max-w-sm mx-auto mt-2">
+                You're all caught up! Check the full leads list to schedule more follow-ups.
+              </p>
+              <Link href="/leads">
+                <Button variant="outline" className="mt-6">View All Leads</Button>
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Edit Dialog */}
       <Dialog open={!!editingLead} onOpenChange={(open) => !open && setEditingLead(null)}>
