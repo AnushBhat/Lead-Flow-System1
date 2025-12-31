@@ -1,13 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@shared/routes";
+import { User } from "@shared/schema";
+import { getUsers } from "@/lib/storage";
 
 export function useUsers() {
   return useQuery({
-    queryKey: [api.users.list.path],
-    queryFn: async () => {
-      const res = await fetch(api.users.list.path, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch users");
-      return api.users.list.responses[200].parse(await res.json());
-    },
+    queryKey: ["users"],
+    queryFn: () => getUsers() as User[],
+    staleTime: Infinity, // Users don't change often
   });
 }
