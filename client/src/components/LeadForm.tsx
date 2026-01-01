@@ -206,42 +206,18 @@ export function LeadForm({ defaultValues, onSubmit, isPending, onCancel }: LeadF
           name="nextFollowUp"
           render={({ field }) => (
             <FormItem className="flex flex-col">
-              <FormLabel>Next Follow-up Date</FormLabel>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      variant={"outline"}
-                      className={cn(
-                        "w-full pl-3 text-left font-normal",
-                        !field.value && "text-muted-foreground"
-                      )}
-                      data-testid="button-select-date"
-                    >
-                      {field.value ? (
-                        format(
-                          field.value instanceof Date ? field.value : new Date(field.value),
-                          "PPP"
-                        )
-                      ) : (
-                        <span>Pick a date</span>
-                      )}
-                      <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={field.value instanceof Date ? field.value : field.value ? new Date(field.value) : undefined}
-                    onSelect={field.onChange}
-                    disabled={(date) =>
-                      date < new Date(new Date().setHours(0, 0, 0, 0))
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+              <FormLabel>Next Follow-up Date <span className="text-destructive">*</span></FormLabel>
+              <FormControl>
+                <input
+                  type="date"
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  {...field}
+                  value={typeof field.value === 'string' ? field.value : field.value instanceof Date ? field.value.toISOString().split('T')[0] : ""}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  required
+                  data-testid="input-next-follow-up"
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}

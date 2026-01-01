@@ -223,12 +223,17 @@ export default function Dashboard() {
           ) : todayLeads && todayLeads.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {todayLeads.map((lead) => (
-                <LeadCard 
+                <div 
                   key={lead.id} 
-                  lead={lead} 
-                  onEdit={setEditingLead} 
-                  onDelete={handleDelete}
-                />
+                  className="cursor-pointer transition-transform hover:scale-[1.02]"
+                  onClick={() => setEditingLead(lead)}
+                >
+                  <LeadCard 
+                    lead={lead} 
+                    onEdit={setEditingLead} 
+                    onDelete={handleDelete}
+                  />
+                </div>
               ))}
             </div>
           ) : (

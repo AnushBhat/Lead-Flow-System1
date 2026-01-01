@@ -1,79 +1,78 @@
 import { Lead, User } from "@shared/schema";
+import config from "@/config";
 
-// Default users
+const LEADS_KEY = config.storage.storageKeys.leads;
+const USERS_KEY = config.storage.storageKeys.users;
+const NEXT_ID_KEY = config.storage.storageKeys.nextId;
+
 const DEFAULT_USERS: User[] = [
   { id: 1, name: "Alex Agent", email: "alex@agency.com", role: "agent" },
   { id: 2, name: "Sarah Sales", email: "sarah@agency.com", role: "agent" },
   { id: 3, name: "Mike Manager", email: "mike@agency.com", role: "owner" },
 ];
 
-// Default leads
 const DEFAULT_LEADS: Lead[] = [
   {
     id: 1,
     name: "John Doe",
-    phone: "555-0101",
+    phone: "9876543210",
     project: "Downtown Lofts",
     source: "Portal",
     status: "New",
-    nextFollowUp: new Date().toISOString(),
-    notes: "Interested in 2BHK. Call in afternoon.",
+    nextFollowUp: new Date().toISOString().split('T')[0],
+    notes: "Interested in 3BHK",
     agentId: 1,
     createdAt: new Date().toISOString(),
   },
   {
     id: 2,
     name: "Jane Smith",
-    phone: "555-0102",
+    phone: "9123456789",
     project: "Riverside Towers",
     source: "WhatsApp",
     status: "Contacted",
-    nextFollowUp: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
-    notes: "Interested in 3BHK. Schedule site visit.",
+    nextFollowUp: new Date().toISOString().split('T')[0],
+    notes: "Wants a site visit this weekend",
     agentId: 2,
     createdAt: new Date().toISOString(),
   },
   {
     id: 3,
-    name: "Bob Johnson",
-    phone: "555-0103",
+    name: "Robert Brown",
+    phone: "9988776655",
     project: "Green Valley",
     source: "Call",
     status: "Site Visit Done",
-    nextFollowUp: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-    notes: "Visited property. Waiting for feedback.",
+    nextFollowUp: new Date().toISOString().split('T')[0],
+    notes: "Liked the sample flat",
     agentId: 1,
     createdAt: new Date().toISOString(),
   },
   {
     id: 4,
-    name: "Emily White",
-    phone: "555-0104",
+    name: "Emily Davis",
+    phone: "9876501234",
     project: "Riverside",
     source: "WhatsApp",
     status: "Negotiation",
-    nextFollowUp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-    notes: "Sent proposal. Follow up on feedback.",
+    nextFollowUp: new Date().toISOString().split('T')[0],
+    notes: "Asking for discount",
     agentId: 2,
     createdAt: new Date().toISOString(),
   },
   {
     id: 5,
-    name: "David Lee",
-    phone: "555-0105",
+    name: "Michael Wilson",
+    phone: "9555666777",
     project: "Park Avenue",
     source: "Referral",
-    status: "Closed",
-    nextFollowUp: null,
-    notes: "Deal closed successfully.",
-    agentId: 1,
+    status: "New",
+    nextFollowUp: new Date().toISOString().split('T')[0],
+    notes: "Lead from portal",
+    agentId: 3,
     createdAt: new Date().toISOString(),
-  },
+  }
 ];
-
-const LEADS_KEY = "real_estate_leads";
-const USERS_KEY = "real_estate_users";
-const NEXT_ID_KEY = "next_lead_id";
 
 function initializeStorage() {
   if (!localStorage.getItem(LEADS_KEY)) {
@@ -105,16 +104,8 @@ export function getLeads(filters?: {
   }
 
   if (filters?.dueToday) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    filtered = filtered.filter((l) => {
-      if (!l.nextFollowUp) return false;
-      const followUpDate = new Date(l.nextFollowUp);
-      return followUpDate < tomorrow && followUpDate >= today;
-    });
+    const today = new Date().toISOString().split('T')[0];
+    filtered = filtered.filter((l) => l.nextFollowUp === today);
   }
 
   return filtered.map((lead) => ({
@@ -186,18 +177,11 @@ export function getUsers(): User[] {
 
 export function getDashboardStats() {
   const leads = getLeads();
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  const today = new Date().toISOString().split('T')[0];
 
   return {
     totalLeads: leads.length,
-    pendingFollowUps: leads.filter((l) => {
-      if (!l.nextFollowUp) return false;
-      const followUpDate = new Date(l.nextFollowUp);
-      return followUpDate < tomorrow && followUpDate >= today && l.status !== "Closed" && l.status !== "Lost";
-    }).length,
+    pendingFollowUps: leads.filter((l) => l.nextFollowUp === today && l.status !== "Closed" && l.status !== "Lost").length,
     siteVisits: leads.filter((l) => l.status === "Site Visit Done").length,
     closedDeals: leads.filter((l) => l.status === "Closed").length,
   };

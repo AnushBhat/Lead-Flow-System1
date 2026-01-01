@@ -57,9 +57,9 @@ export function LeadCard({ lead, onEdit, onDelete }: LeadCardProps) {
         </div>
 
         {lead.nextFollowUp && (
-          <div className="flex items-center text-xs font-medium text-amber-600 bg-amber-50 p-2 rounded border border-amber-100">
+          <div className="flex items-center text-xs font-medium text-amber-600 bg-amber-50 p-2 rounded border border-amber-100" data-testid={`text-follow-up-${lead.id}`}>
             <Calendar className="h-3 w-3 mr-1.5" />
-            Follow up: {format(new Date(lead.nextFollowUp), "MMM d, yyyy")}
+            Follow up: {lead.nextFollowUp}
           </div>
         )}
         
