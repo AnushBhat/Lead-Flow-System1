@@ -19,8 +19,10 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function LeadsList() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [agentFilter, setAgentFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const { data: leads, isLoading } = useLeads({ status: statusFilter });
+  const { data: users } = useUsers();
   
   const createLead = useCreateLead();
   const updateLead = useUpdateLead();
@@ -32,13 +34,22 @@ export default function LeadsList() {
 
   const filteredLeads = useMemo(() => {
     if (!leads) return [];
-    if (!searchQuery) return leads;
-    return leads.filter(lead => 
-      lead.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      lead.phone.includes(searchQuery) ||
-      lead.project.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [leads, searchQuery]);
+    let result = leads;
+    
+    if (agentFilter !== "all") {
+      const agentId = parseInt(agentFilter);
+      result = result.filter(lead => lead.agentId === (agentId === 0 ? null : agentId));
+    }
+
+    if (searchQuery) {
+      result = result.filter(lead => 
+        lead.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        lead.phone.includes(searchQuery) ||
+        lead.project.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+    return result;
+  }, [leads, searchQuery, agentFilter]);
 
   const handleCreate = async (data: any) => {
     try {
@@ -111,10 +122,10 @@ export default function LeadsList() {
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-        <div className="w-full md:w-64">
+        <div className="w-full md:w-48">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger>
-              <SelectValue placeholder="Filter by Status" />
+              <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Statuses</SelectItem>
@@ -127,11 +138,31 @@ export default function LeadsList() {
             </SelectContent>
           </Select>
         </div>
-        {(statusFilter !== "all" || searchQuery) && (
+        <div className="w-full md:w-48">
+          <Select 
+            value={agentFilter} 
+            onValueChange={setAgentFilter}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Agent" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Agents</SelectItem>
+              <SelectItem value="0">Unassigned</SelectItem>
+              {users?.map((user) => (
+                <SelectItem key={user.id} value={user.id.toString()}>
+                  {user.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {(statusFilter !== "all" || agentFilter !== "all" || searchQuery) && (
           <Button 
             variant="ghost" 
             onClick={() => {
               setStatusFilter("all");
+              setAgentFilter("all");
               setSearchQuery("");
             }}
             className="text-muted-foreground"
@@ -149,12 +180,17 @@ export default function LeadsList() {
       ) : filteredLeads.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredLeads.map((lead) => (
-            <LeadCard 
+            <div 
               key={lead.id} 
-              lead={lead} 
-              onEdit={setEditingLead} 
-              onDelete={handleDelete}
-            />
+              className="cursor-pointer transition-transform hover:scale-[1.02]"
+              onClick={() => setEditingLead(lead)}
+            >
+              <LeadCard 
+                lead={lead} 
+                onEdit={setEditingLead} 
+                onDelete={handleDelete}
+              />
+            </div>
           ))}
         </div>
       ) : (

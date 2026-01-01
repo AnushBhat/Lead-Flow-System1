@@ -209,11 +209,6 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
-            <Link href="/leads">
-              <Button variant="ghost" className="text-muted-foreground hover:text-primary group">
-                View All Leads <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-              </Button>
-            </Link>
           </div>
 
           {leadsLoading ? (
@@ -243,11 +238,8 @@ export default function Dashboard() {
               </div>
               <h3 className="text-lg font-medium text-foreground">No calls scheduled for today</h3>
               <p className="text-muted-foreground max-w-sm mx-auto mt-2">
-                You're all caught up! Check the full leads list to schedule more follow-ups.
+                You're all caught up!
               </p>
-              <Link href="/leads">
-                <Button variant="outline" className="mt-6">View All Leads</Button>
-              </Link>
             </div>
           )}
         </div>
